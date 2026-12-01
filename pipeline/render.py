@@ -37,16 +37,19 @@ def render_pdf(pdf_path: Path, out_dir: Path, dpi: int = config.RENDER_DPI) -> l
 
 
 def make_upright(raw_path: Path, orientation: str, upright_path: Path) -> tuple[int, int]:
-    """Ảnh thẳng: landscape xoay 90° ngược chiều kim đồng hồ, portrait giữ nguyên."""
+    """Ảnh thẳng: landscape_cw xoay 90° ngược chiều kim đồng hồ, landscape_ccw xoay 90° cùng chiều, portrait giữ nguyên."""
     with Image.open(raw_path) as im:
-        if orientation == "landscape":
+        if orientation == "landscape_cw":
             out = im.transpose(Image.Transpose.ROTATE_90)    # ROTATE_90 của PIL = ngược chiều kim đồng hồ
+        elif orientation == "landscape_ccw":
+            out = im.transpose(Image.Transpose.ROTATE_270)   # ROTATE_270 của PIL = cùng chiều kim đồng hồ
         elif orientation == "portrait":
             out = im.copy()
         else:
             raise ValueError(orientation)
         out.save(upright_path)
         return out.size
+
 
 
 def make_thumbnail(src: Path, dst: Path, long_edge: int = config.THUMB_LONG_EDGE) -> tuple[int, int]:

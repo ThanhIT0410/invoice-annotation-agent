@@ -27,9 +27,11 @@ Target được gọi bằng **số thứ tự** in trong output và trên sheet
 ## Bước 1b — Orientation (quyết định của bạn, theo hướng đọc của chữ)
 1. `Read` **thumbnail** từng trang `work/ID/pages/page_XXX_raw_thumb.png` (đủ để thấy hướng chữ).
 2. Xác định theo HƯỚNG ĐỌC CỦA CHỮ (không theo tỷ lệ khung, không theo cờ /Rotate):
-   chữ chạy dọc / hóa đơn nằm nghiêng → **landscape**; chữ đã đọc thẳng trái → phải → **portrait**.
-3. `python -m pipeline.agent rotate ID landscape` (hoặc `portrait`). Các trang khác hướng nhau: thêm số trang,
-   vd `rotate ID landscape 1 3` rồi `rotate ID portrait 2`.
+   - chữ chạy dọc từ trên xuống, đầu hóa đơn (tiêu đề) nằm bên PHẢI → trang bị quay 90° cùng chiều kim đồng hồ → **landscape_cw**;
+   - chữ chạy dọc từ dưới lên, đầu hóa đơn nằm bên TRÁI → trang bị quay 90° ngược chiều kim đồng hồ → **landscape_ccw**;
+   - chữ đã đọc thẳng trái → phải, trên → dưới → **portrait**.
+3. `python -m pipeline.agent rotate ID landscape_cw` (hoặc `landscape_ccw` / `portrait`). Các trang khác hướng nhau:
+   thêm số trang, vd `rotate ID landscape_cw 1 3` rồi `rotate ID portrait 2`.
 4. `Read` thumbnail ảnh thẳng `page_XXX_upright_thumb.png` và XÁC NHẬN chữ đã thẳng.
 5. **Ngoại lệ** — quy tắc không làm hóa đơn thẳng: KHÔNG thử góc khác, chạy
    `python -m pipeline.agent abort ID "Trang n: <hướng chữ thấy được>, quy tắc xoay không làm thẳng"` rồi DỪNG.
@@ -101,7 +103,7 @@ Write `work/ID/audit.json`:
 ```json
 {
   "doc_id": "ID",
-  "orientation": [{"page": 1, "orientation": "landscape", "upright_ok": true, "note": "chữ chạy dọc từ trên xuống"}],
+  "orientation": [{"page": 1, "orientation": "landscape_cw", "upright_ok": true, "note": "chữ chạy dọc từ trên xuống"}],
   "mismatches": [{"field_key": "invoices[0].items[0].quantity", "form_value": 15000, "invoice_value": "1.500", "page": 1, "note": ""}],
   "box_reviews": {
     "invoices[0].invoice.invoice_number": {"verdict": "ok", "issues": [], "note": ""},

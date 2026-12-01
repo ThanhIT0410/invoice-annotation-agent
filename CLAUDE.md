@@ -13,6 +13,9 @@ OCR (hóa đơn là PDF scan) cung cấp hình học; crop phóng đại quyết
 - Không sửa giá trị biểu mẫu; sai lệch chỉ báo cáo trong logs.txt.
 - Không đọc/in `.env` (chứa x-bbox-session).
 - Không xoá `logs.txt`; chỉ append qua lệnh `report` / `abort`.
-- Quy tắc xoay cố định: landscape → xoay ảnh 90° ngược chiều kim đồng hồ, bbox quay 180° khi gửi;
-  portrait → không xoay ảnh, bbox quay 90° cùng chiều kim đồng hồ khi gửi. Quy tắc không làm hóa đơn thẳng → `abort` và dừng.
+- Quy tắc xoay cố định, 3 kiểu (trang khi nhận → việc phải làm):
+  `landscape_cw` (trang bị quay 90° cùng chiều kim đồng hồ) → xoay ảnh 90° ngược chiều kim đồng hồ, bbox quay 180° khi gửi;
+  `portrait` (đã thẳng) → không xoay ảnh, bbox quay 90° cùng chiều kim đồng hồ khi gửi;
+  `landscape_ccw` (trang bị quay 90° ngược chiều kim đồng hồ) → xoay ảnh 90° cùng chiều kim đồng hồ, bbox không quay khi gửi.
+  Quy tắc không làm hóa đơn thẳng (vd chữ lộn ngược 180°) → `abort` và dừng.
 - Chạy không người giám sát (`claude -p`): không đặt câu hỏi; tự quyết theo SOP và ghi rõ vào audit.

@@ -1,7 +1,7 @@
 """Lệnh của agent:
 
     start <id>                          Bước 0–1a: tải PDF + biểu mẫu, render, thumbnail
-    rotate <id> <landscape|portrait> [trang...]   Bước 1b: tạo ảnh thẳng (mặc định mọi trang)
+    rotate <id> <landscape_cw|portrait|landscape_ccw> [trang...]   Bước 1b: tạo ảnh thẳng (mặc định mọi trang)
     analyze <id>                        Bước 2–6a: manifest, OCR + ứng viên, nháp, refine, review vòng 1
     zoom <id> <trang> <x1,y1,x2,y2>     phóng to vùng ảnh thẳng kèm lưới tọa độ
     ocr-region <id> <trang> <x1,y1,x2,y2>   OCR lại một vùng

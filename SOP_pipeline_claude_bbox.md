@@ -159,16 +159,18 @@ Mọi bước gọi qua `python -m pipeline.agent <lệnh> <doc_id>`.
 1. Mở PDF gốc; đọc kích thước trang và cờ `/Rotate`, nhưng không mặc định cờ xoay phản ánh chiều chữ cần đọc.
 2. Render từng trang thành **ảnh gốc** ở DPI cố định và lưu kích thước ảnh gốc.
 3. Claude xem **thumbnail** của ảnh gốc và quyết định dựa trên **hướng đọc của chữ viết** (không dựa trên tỷ lệ khung trang, không dựa trên cờ `/Rotate`, không dựa trên OSD):
-   - Chữ chạy dọc, hóa đơn nằm nghiêng → **landscape**.
+   - Chữ chạy dọc từ trên xuống, đầu hóa đơn nằm bên phải (trang bị quay 90° cùng chiều kim đồng hồ) → **landscape_cw**.
+   - Chữ chạy dọc từ dưới lên, đầu hóa đơn nằm bên trái (trang bị quay 90° ngược chiều kim đồng hồ) → **landscape_ccw**.
    - Chữ đã đọc thẳng trái → phải, trên → dưới → **portrait**.
 4. Tạo **ảnh thẳng** bằng phép xoay xác định theo quy tắc cố định; lưu orientation, kích thước ảnh gốc và ảnh thẳng.
 
 | Orientation | Ảnh gốc (khi nhận) | Ảnh thẳng | Bbox khi gửi backend |
 |---|---|---|---|
-| **landscape** | nằm nghiêng | xoay ảnh **90° ngược chiều kim đồng hồ** | quay bbox **180°** |
+| **landscape_cw** | bị quay 90° cùng chiều kim đồng hồ | xoay ảnh **90° ngược chiều kim đồng hồ** | quay bbox **180°** |
 | **portrait** | đã thẳng | **không xoay** | quay bbox **90° cùng chiều kim đồng hồ** |
+| **landscape_ccw** | bị quay 90° ngược chiều kim đồng hồ | xoay ảnh **90° cùng chiều kim đồng hồ** | **không quay** bbox |
 
-5. Claude xem thumbnail của ảnh thẳng và **xác nhận chữ đã thẳng**. Nếu áp dụng đúng quy tắc mà hóa đơn vẫn không thẳng (ví dụ chữ lộn ngược 180°, hoặc trang nghiêng theo chiều ngược lại nên xoay ngược chiều kim đồng hồ làm chữ lộn ngược) → **dừng quy trình**, ghi vào `logs.txt` hướng chữ quan sát được. Không thử góc khác, không gửi bbox.
+5. Claude xem thumbnail của ảnh thẳng và **xác nhận chữ đã thẳng**. Nếu áp dụng đúng quy tắc mà hóa đơn vẫn không thẳng (ví dụ chữ lộn ngược 180°, hoặc chọn nhầm chiều landscape) → **dừng quy trình**, ghi vào `logs.txt` hướng chữ quan sát được. Không thử góc khác, không gửi bbox.
 6. Nếu PDF có nhiều trang, xử lý và ghi orientation riêng cho từng trang.
 7. Ảnh dùng cho OCR, cho Claude và cho ảnh phủ box phải cùng là ảnh thẳng; mọi quy đổi khác đi qua phép biến đổi đã ghi.
 
@@ -176,10 +178,10 @@ Mọi bước gọi qua `python -m pipeline.agent <lệnh> <doc_id>`.
 
 **Chi tiết kỹ thuật**
 
-- `start <doc_id>` (hàm `render_pages`, chạy ngay sau `fetch`) → `pages/page_XXX_raw.png` và thumbnail `page_XXX_raw_thumb.png`; Claude đọc thumbnail; `rotate <doc_id> landscape|portrait [số trang...]` (mặc định mọi trang) → `pages/page_XXX_upright.png` và `page_XXX_upright_thumb.png`; Claude đọc thumbnail ảnh thẳng; nếu không thẳng: `abort <doc_id> "<lý do>"`.
+- `start <doc_id>` (hàm `render_pages`, chạy ngay sau `fetch`) → `pages/page_XXX_raw.png` và thumbnail `page_XXX_raw_thumb.png`; Claude đọc thumbnail; `rotate <doc_id> landscape_cw|portrait|landscape_ccw [số trang...]` (mặc định mọi trang) → `pages/page_XXX_upright.png` và `page_XXX_upright_thumb.png`; Claude đọc thumbnail ảnh thẳng; nếu không thẳng: `abort <doc_id> "<lý do>"`.
 - Thumbnail có cạnh dài 800 pixel (~600 token so với ~4.800 token của ảnh 200 DPI) — đủ để thấy hướng chữ. Thumbnail chỉ để nhìn; mọi tọa độ vẫn tính trên ảnh đầy đủ.
 - Render bằng PyMuPDF ở 200 DPI (`RENDER_DPI`), có áp cờ `/Rotate` như trình xem PDF (`RESPECT_PDF_ROTATE = True`; đổi `False` nếu backend hiển thị trang bỏ qua cờ này).
-- Xoay ngược chiều kim đồng hồ bằng `Image.transpose(ROTATE_90)` của Pillow — phép xoay chính xác theo pixel, không nội suy, không mất nét.
+- Xoay bằng `Image.transpose` của Pillow: `ROTATE_90` (ngược chiều kim đồng hồ, cho `landscape_cw`), `ROTATE_270` (cùng chiều kim đồng hồ, cho `landscape_ccw`) — phép xoay chính xác theo pixel, không nội suy, không mất nét.
 - `orientation.json` lưu cho từng trang: `orientation`, `raw_width`, `raw_height`, `upright_width`, `upright_height`, `pdf_rotate`, đường dẫn ảnh thẳng.
 
 ### Bước 2 — Đọc biểu mẫu, lập target manifest
@@ -301,12 +303,13 @@ Tọa độ chuẩn hóa trên ảnh thẳng: `x = pixel_x / chiều_rộng_ản
 
 | Orientation | Ảnh gốc → ảnh thẳng (pixel) | Ảnh thẳng (chuẩn hóa) → backend | Backend → ảnh thẳng (nghịch đảo) |
 |---|---|---|---|
-| landscape | `(x, y) → (y, chiều_rộng_ảnh_gốc − x)` (xoay 90° ngược chiều kim đồng hồ) | `(x, y) → (1 − x, 1 − y)` (quay 180°) | `(x, y) → (1 − x, 1 − y)` |
+| landscape_cw | `(x, y) → (y, chiều_rộng_ảnh_gốc − x)` (xoay 90° ngược chiều kim đồng hồ) | `(x, y) → (1 − x, 1 − y)` (quay 180°) | `(x, y) → (1 − x, 1 − y)` |
 | portrait | `(x, y) → (x, y)` | `(x, y) → (1 − y, x)` (quay 90° cùng chiều kim đồng hồ) | `(x, y) → (y, 1 − x)` |
+| landscape_ccw | `(x, y) → (chiều_cao_ảnh_gốc − y, x)` (xoay 90° cùng chiều kim đồng hồ) | `(x, y) → (x, y)` (không quay) | `(x, y) → (x, y)` |
 
 - Biến đổi 4 góc, lấy min/max, kẹp trong [0, 1], làm tròn 4 chữ số, xuất theo thứ tự trên-trái, trên-phải, dưới-phải, dưới-trái.
 - Hàm `convert` (trong `finish`): quy đổi box `verified` và thêm request `no_box` cho các trường `no_box`; dừng nếu còn target chưa có trong `boxes_upright.json`, hoặc còn box `verified` chưa được xem crop sau lần sửa cuối.
-- Quy tắc xoay đã được kiểm nghiệm trước, nên pipeline không kiểm tra khứ hồi cho từng hóa đơn (tiết kiệm token). Trong cả hai trường hợp, phép tổng hợp ảnh gốc → backend đều tương đương "xoay ảnh gốc 90° cùng chiều kim đồng hồ".
+- Quy tắc xoay đã được kiểm nghiệm trước, nên pipeline không kiểm tra khứ hồi cho từng hóa đơn (tiết kiệm token). Trong cả ba trường hợp, phép tổng hợp ảnh gốc → backend đều tương đương "xoay ảnh gốc 90° cùng chiều kim đồng hồ".
 
 > **Cảnh báo:** Không sửa công thức trong `geometry.py` bằng tay cho từng hóa đơn. Nếu thay đổi quy tắc, sửa ở một chỗ và kiểm nghiệm lại trên hóa đơn thật.
 
@@ -336,7 +339,7 @@ PDF sha256=2ca94524f875929c… | 1 trang | nguồn hình học: ocr:tesseract:vi
 2) SAI LỆCH BIỂU MẪU vs HÓA ĐƠN: CÓ 1 trường (chỉ báo cáo, KHÔNG sửa)
    - invoices[0].items[0].quantity: biểu mẫu=15000 | hóa đơn='1.500' (trang 1)
 3) ORIENTATION:
-   - Trang 1: landscape (xoay ảnh 90° ngược chiều kim đồng hồ để thẳng; bbox quay 180° khi gửi); /Rotate PDF=90; đã thẳng (Claude xác nhận)
+   - Trang 1: landscape_cw (xoay ảnh 90° ngược chiều kim đồng hồ để thẳng; bbox quay 180° khi gửi); /Rotate PDF=90; đã thẳng (Claude xác nhận)
 4) CHẤT LƯỢNG TỪNG BBOX:
    - invoices[0].items[0].expiry_date [Hạn dùng]: status=verified | Claude: issue | lỗi: chữ số cuối chạm đường kẻ dọc | tự kiểm tra: box dính đường kẻ bảng dọc
    - invoices[0].invoice.vat_rate_percent [VAT]: no_box — giá trị bằng 0 nhưng in dạng khác (vd KCT = không chịu thuế)
@@ -386,8 +389,9 @@ Report form/invoice discrepancies without modifying the form.
 HARD RULES:
 1. Never modify form values or reuse existing backend boxes as ground truth.
 2. Decide orientation from the reading direction of the text only.
-   landscape -> rotate image 90° counterclockwise; boxes are rotated 180° for the backend.
-   portrait  -> no image rotation; boxes are rotated 90° clockwise for the backend.
+   landscape_cw  (page turned 90° clockwise)        -> rotate image 90° counterclockwise; boxes are rotated 180° for the backend.
+   portrait      (already upright)                  -> no image rotation; boxes are rotated 90° clockwise for the backend.
+   landscape_ccw (page turned 90° counterclockwise) -> rotate image 90° clockwise; boxes are not rotated for the backend.
    If the rule does not make the page upright: abort, log the reason, stop.
 3. OCR proposes geometry; Claude selects the correct semantic occurrence.
 4. Claude's visual estimates are coarse proposals, never final boxes.
@@ -450,4 +454,4 @@ Không có tham số. Script đọc `ids.txt`, bỏ qua id đã hoàn thành. M�
 
 ---
 
-**Lệnh ghi nhớ ngắn:** Fresh API fetch + immutable form → Claude đọc hướng chữ → quy tắc xoay cố định (landscape: ảnh xoay 90° ngược chiều kim đồng hồ, box quay 180°; portrait: ảnh giữ nguyên, box quay 90° cùng chiều kim đồng hồ; không thẳng → abort) → OCR → Claude chọn occurrence + so sai lệch → refine → crop review TỪNG box (tối đa 2 vòng sửa) → convert → PUT `box` cho trường `verified`, `no_box` cho trường null / không có / in dạng khác → audit trung thực vào logs.txt.
+**Lệnh ghi nhớ ngắn:** Fresh API fetch + immutable form → Claude đọc hướng chữ → quy tắc xoay cố định (landscape_cw: ảnh xoay 90° ngược chiều kim đồng hồ, box quay 180°; portrait: ảnh giữ nguyên, box quay 90° cùng chiều kim đồng hồ; landscape_ccw: ảnh xoay 90° cùng chiều kim đồng hồ, box giữ nguyên; không thẳng → abort) → OCR → Claude chọn occurrence + so sai lệch → refine → crop review TỪNG box (tối đa 2 vòng sửa) → convert → PUT `box` cho trường `verified`, `no_box` cho trường null / không có / in dạng khác → audit trung thực vào logs.txt.

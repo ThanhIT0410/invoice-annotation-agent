@@ -40,8 +40,10 @@ def _orientation_lines(d: Path, audit: dict) -> list[str]:
         return ["   (chưa xác định orientation)"]
     out = []
     for page, o in sorted(ori.items(), key=lambda kv: int(kv[0])):
-        rule = ("xoay ảnh 90° ngược chiều kim đồng hồ để thẳng; bbox quay 180° khi gửi" if o["orientation"] == "landscape"
-                else "không xoay ảnh; bbox quay 90° cùng chiều kim đồng hồ khi gửi")
+        rule = {"landscape_cw": "xoay ảnh 90° ngược chiều kim đồng hồ để thẳng; bbox quay 180° khi gửi",
+                "portrait": "không xoay ảnh; bbox quay 90° cùng chiều kim đồng hồ khi gửi",
+                "landscape_ccw": "xoay ảnh 90° cùng chiều kim đồng hồ để thẳng; bbox không quay khi gửi",
+                }.get(o["orientation"], f"orientation không hợp lệ: {o['orientation']}")
         n = notes.get(str(page), {})
         ok = n.get("upright_ok")
         state = "đã thẳng (Claude xác nhận)" if ok else ("KHÔNG THẲNG" if ok is False else "chưa ghi xác nhận")

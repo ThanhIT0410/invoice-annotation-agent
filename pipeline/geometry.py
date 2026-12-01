@@ -1,20 +1,23 @@
 """Quy đổi tọa độ và tiện ích box.
 
 ảnh gốc --quy tắc xoay--> ảnh thẳng (pixel) --chuẩn hóa + quay--> hệ backend (0–1)
-  landscape: ảnh xoay 90° ngược chiều kim đồng hồ; tọa độ backend = quay 180°
-  portrait : ảnh giữ nguyên;                       tọa độ backend = quay 90° cùng chiều kim đồng hồ
+  landscape_cw : trang bị quay 90° cùng chiều kim đồng hồ  -> ảnh xoay 90° ngược chiều kim đồng hồ; tọa độ backend = quay 180°
+  portrait     : trang đã thẳng                             -> ảnh giữ nguyên;                      tọa độ backend = quay 90° cùng chiều kim đồng hồ
+  landscape_ccw: trang bị quay 90° ngược chiều kim đồng hồ -> ảnh xoay 90° cùng chiều kim đồng hồ;  tọa độ backend = giữ nguyên
 """
 from __future__ import annotations
 
-ORIENTATIONS = ("landscape", "portrait")
+ORIENTATIONS = ("landscape_cw", "portrait", "landscape_ccw")
 
 
 def upright_to_backend(x: float, y: float, orientation: str) -> tuple[float, float]:
-    """Ảnh thẳng (0–1) -> backend. Landscape: (1-x, 1-y); portrait: (1-y, x)."""
-    if orientation == "landscape":
+    """Ảnh thẳng (0–1) -> backend. landscape_cw: (1-x, 1-y); portrait: (1-y, x); landscape_ccw: (x, y)."""
+    if orientation == "landscape_cw":
         return 1.0 - x, 1.0 - y
     if orientation == "portrait":
         return 1.0 - y, x
+    if orientation == "landscape_ccw":
+        return x, y
     raise ValueError(orientation)
 
 
